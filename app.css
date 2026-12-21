@@ -1,0 +1,907 @@
+
+/* ----------------------------------------------------------------
+   Outfit Plug 237 — Admin Panel design system (Phase 4 r2)
+   ----------------------------------------------------------------
+   Zero-dependency design system for the single-page admin panel:
+   design tokens, layout shell, and the reusable components every
+   later phase renders with (buttons, cards, forms, tables, chips,
+   toasts, modals, states). No frameworks, no webfonts, no CDNs —
+   the panel must keep working with nothing but this document.
+
+   Brand: deep Cameroon green on near-white surfaces; dark green
+   sidebar. One accent hue family, three semantic states.
+
+   Sidebar behavior is keyed on the DEVICE CLASS carried by
+   body[data-device] ("pc" | "mobile"), set by the client from
+   Sec-CH-UA-Mobile with a user-agent fallback (decision #42) —
+   never on viewport width. PCs get an in-flow collapsible drawer
+   that pushes the content and shrinks to an icon rail when
+   collapsed (decision #43); mobile devices get the off-canvas
+   slide-in drawer with backdrop. Viewport media queries below are
+   used only for width-appropriate DENSITY (content padding, grid
+   collapse, toast width) — never for navigation behavior.
+   ---------------------------------------------------------------- */
+
+/* ---------------- tokens ---------------- */
+:root {
+  /* surfaces + ink */
+  --bg: #f4f6f8;
+  --surface: #ffffff;
+  --surface-2: #eef2f5;
+  --ink: #16232f;
+  --ink-soft: #5b6b7a;
+  --ink-faint: #8a97a3;
+  --line: #dfe5ea;
+
+  /* brand */
+  --brand: #0e7a4f;
+  --brand-ink: #0a5c3c;
+  --brand-soft: #e7f4ee;
+  --side-bg: #10241b;
+  --side-bg-2: #16301f;
+  --side-ink: #cfe3d8;
+  --side-ink-dim: #7f9a8c;
+
+  /* semantics */
+  --ok: #0e7a4f;
+  --ok-soft: #e7f4ee;
+  --danger: #c0392b;
+  --danger-soft: #fdecea;
+  --warn: #b7791f;
+  --warn-soft: #fdf6e7;
+  --info: #2563eb;
+  --info-soft: #e8effd;
+
+  /* geometry + motion */
+  --radius: 10px;
+  --radius-sm: 8px;
+  --shadow: 0 1px 2px rgba(22, 35, 47, .06), 0 4px 14px rgba(22, 35, 47, .06);
+  --shadow-pop: 0 8px 30px rgba(22, 35, 47, .18);
+  --sidebar-w: 256px;
+  --rail-w: 60px;   /* PC collapsed: icon-only rail (decision #43) */
+  --topbar-h: 56px;
+  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+          "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+/* ---------------- reset + base ---------------- */
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  font-family: var(--font);
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: var(--ink);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3, h4 { margin: 0; font-weight: 650; line-height: 1.3; }
+p { margin: 0; }
+a { color: var(--brand-ink); text-decoration: none; }
+a:hover { text-decoration: underline; }
+[hidden] { display: none !important; }
+::selection { background: var(--brand-soft); }
+
+:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* ---------------- gate (pre-bootstrap screens) ---------------- */
+.gate {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background:
+    radial-gradient(1000px 500px at 80% -10%, var(--brand-soft), transparent 60%),
+    var(--bg);
+}
+.gate-card {
+  width: 100%;
+  max-width: 420px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+  padding: 36px 32px 30px;
+  text-align: center;
+}
+.gate-logo {
+  width: 56px; height: 56px;
+  margin: 0 auto 14px;
+  background-image: var(--brand-mark); /* v0.8.0 mark (brand/BRAND-GUIDE.md) */
+  background-size: contain;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+.gate-title { font-size: 20px; }
+.gate-sub { color: var(--ink-faint); margin-top: 2px; font-size: 13px; }
+.gate-body { margin-top: 22px; }
+.gate-message { color: var(--ink-soft); margin-top: 12px; }
+.gate-message.gate-error { color: var(--danger); font-weight: 600; }
+.gate-actions { margin-top: 18px; display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+.gate-icon { width: 44px; height: 44px; margin: 0 auto; border-radius: 12px;
+  display: flex; align-items: center; justify-content: center; }
+.gate-icon.danger { background: var(--danger-soft); color: var(--danger); }
+.gate-icon.warn { background: var(--warn-soft); color: var(--warn); }
+
+/* ---------------- app shell ----------------
+   The sidebar is a flex member of .app: on PCs opening it PUSHES
+   the main area right (the content reflows/resizes — decision #43),
+   it never floats over the page. Only the mobile drawer overlays. */
+.app { min-height: 100vh; display: flex; align-items: stretch; }
+.main {
+  flex: 1;
+  min-width: 0;         /* lets tables/ellipsis shrink instead of overflowing */
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+.topbar {
+  height: var(--topbar-h);
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 20px;
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+.topbar-title { font-size: 16.5px; font-weight: 650; flex: 1; min-width: 0;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.topbar-user { display: flex; align-items: center; gap: 8px; color: var(--ink-soft);
+  font-size: 13px; max-width: 40%; }
+.topbar-user .avatar { flex: none; }
+/* The admin name is visible at EVERY width (decision #47): the chip
+   is capped at 40% of the topbar and the name shrinks with an
+   ellipsis ("dot trails") instead of ever being hidden. min-width:0
+   lets the flex item shrink below its content so the ellipsis bites. */
+.topbar-user .user-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  min-width: 0; font-weight: 600; color: var(--ink); }
+.content { padding: 20px; max-width: 1180px; width: 100%; margin: 0 auto; flex: 1; }
+.nav-toggle { display: inline-flex; }
+
+/* ---------------- sidebar (shared chrome) ---------------- */
+.sidebar {
+  width: var(--sidebar-w);
+  flex: none;
+  background: linear-gradient(180deg, var(--side-bg), var(--side-bg-2));
+  color: var(--side-ink);
+  display: flex;
+  flex-direction: column;
+  z-index: 40;
+}
+.sidebar > .brand {
+  display: flex; align-items: center; gap: 8px;
+  padding: 12px 10px 10px 14px; min-height: 60px;
+}
+.brand-home {
+  display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1;
+  color: #fff; text-decoration: none; border-radius: var(--radius-sm);
+}
+.brand-home:hover { text-decoration: none; }
+.brand-glyph {
+  width: 30px; height: 30px; flex: none;
+  background: var(--brand-glyph-dark) center / contain no-repeat;
+}
+.brand-text { display: flex; flex-direction: column; min-width: 0; }
+.brand-name { font-weight: 700; color: #fff; font-size: 15px; letter-spacing: -.01em; white-space: nowrap; }
+.brand-name b { color: #b8f06a; font-weight: 700; }
+.brand-sub { font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--side-ink-dim); white-space: nowrap; }
+.side-toggle, .rail-toggle {
+  position: relative; flex: none;
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 36px; height: 36px; border-radius: var(--radius-sm);
+  border: 0; background: none; color: var(--side-ink); cursor: pointer;
+}
+.side-toggle:hover, .side-toggle:focus-visible,
+.rail-toggle:hover, .rail-toggle:focus-visible { background: rgba(255, 255, 255, .09); color: #fff; }
+.rail-toggle { display: none; }
+.rail-mark { width: 30px; height: 30px; background: var(--brand-mark) center / contain no-repeat; }
+.rail-icon { display: none; }
+.rail-toggle:hover .rail-mark, .rail-toggle:focus-visible .rail-mark { display: none; }
+.rail-toggle:hover .rail-icon, .rail-toggle:focus-visible .rail-icon { display: block; }
+/* Tooltip (desktop hover/focus only). */
+.tip {
+  position: absolute; left: calc(100% + 10px); top: 50%; transform: translateY(-50%);
+  display: none; align-items: center; gap: 8px; white-space: nowrap;
+  background: #0b1712; color: #fff; font-size: 12.5px; font-weight: 600;
+  padding: 6px 10px; border-radius: 999px; box-shadow: var(--shadow-pop); z-index: 60;
+  pointer-events: none;
+}
+.tip kbd {
+  font-family: var(--font); font-size: 11px; font-weight: 600;
+  background: rgba(255, 255, 255, .14); border-radius: 999px; padding: 1px 7px;
+}
+.side-toggle:hover .tip, .side-toggle:focus-visible .tip,
+.rail-toggle:hover .tip, .rail-toggle:focus-visible .tip { display: inline-flex; }
+.side-toggle .tip { left: auto; right: 0; top: calc(100% + 8px); transform: none; }
+/* PC: the topbar toggle is redundant (toggles live in the sidebar header). */
+body[data-device="pc"] #navToggle { display: none; }
+.nav {
+  flex: 1; min-height: 0;
+  display: flex; flex-direction: column;
+  overflow: hidden;
+  padding: 6px 10px 16px;
+}
+.nav-group { margin-top: 14px; flex: none; }
+/* The DATA group scrolls INTERNALLY (r1): whatever the screen size or
+   the number of managed sheets, the SYSTEM group below stays visible.
+   min-height keeps the section useful (about two items) before the
+   internal scrollbar engages. */
+.nav-group-data {
+  flex: 1 1 auto;
+  min-height: 76px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  /* room to breathe without pushing SYSTEM off-screen */
+  max-height: 100%;
+}
+.nav-group-label {
+  font-size: 10.5px; font-weight: 700; letter-spacing: .12em;
+  text-transform: uppercase; color: var(--side-ink-dim);
+  padding: 6px 10px 4px;
+  white-space: nowrap;
+}
+.nav-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 9px 10px; margin: 2px 0;
+  border-radius: var(--radius-sm);
+  color: var(--side-ink);
+  font-size: 13.5px; font-weight: 500;
+  cursor: pointer;
+  border: 0; background: none; width: 100%; text-align: left;
+  font-family: inherit;
+  white-space: nowrap;
+}
+.nav-item svg { flex: none; opacity: .85; }
+.nav-item:hover { background: rgba(255, 255, 255, .07); text-decoration: none; }
+.nav-item.active { background: var(--brand); color: #fff; }
+.nav-item.active svg { opacity: 1; }
+.nav-item.disabled { opacity: .45; cursor: default; }
+.nav-item .chip { margin-left: auto; }
+.nav-empty { font-size: 12px; color: var(--side-ink-dim); padding: 4px 10px 2px; }
+.sidebar-foot {
+  padding: 12px 16px; border-top: 1px solid rgba(255, 255, 255, .08);
+  font-size: 11.5px; color: var(--side-ink-dim);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.backdrop {
+  position: fixed; inset: 0; z-index: 30;
+  background: rgba(16, 36, 27, .5);
+}
+
+/* ---------------- sidebar on PCs (decision #43) ----------------
+   In flow (pushes .main), collapsible to an icon rail. The width
+   transition gives the "resize scale" the content follows. */
+body[data-device="pc"] .sidebar {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  width: var(--sidebar-w);
+  transition: width .22s ease;
+}
+body[data-device="pc"] .backdrop { display: none !important; }
+body.sidebar-collapsed[data-device="pc"] .sidebar { width: var(--rail-w); }
+body.sidebar-collapsed[data-device="pc"] .brand {
+  padding-left: 0; padding-right: 0; justify-content: center;
+}
+body.sidebar-collapsed[data-device="pc"] .brand-home,
+body.sidebar-collapsed[data-device="pc"] .side-toggle { display: none; }
+body.sidebar-collapsed[data-device="pc"] .rail-toggle { display: inline-flex; }
+body.sidebar-collapsed[data-device="pc"] .sidebar { overflow: visible; }
+body.sidebar-collapsed[data-device="pc"] .brand-text,
+body.sidebar-collapsed[data-device="pc"] .nav-group-label,
+body.sidebar-collapsed[data-device="pc"] .nav-empty,
+body.sidebar-collapsed[data-device="pc"] .sidebar-foot { display: none; }
+body.sidebar-collapsed[data-device="pc"] .nav { padding-left: 8px; padding-right: 8px; }
+/* The rail shows icon-only SYSTEM + main entries. Twenty identical
+   DATA icons would only push the system entries off the rail — the
+   whole DATA group is hidden while collapsed (r1, user decision). */
+body.sidebar-collapsed[data-device="pc"] .nav-group-data { display: none; }
+body.sidebar-collapsed[data-device="pc"] .nav-item {
+  justify-content: center; gap: 0; padding-left: 0; padding-right: 0;
+}
+body.sidebar-collapsed[data-device="pc"] .nav-item > span { display: none; }
+
+/* ---------------- sidebar on mobile devices (decision #43) ----------------
+   Off-canvas overlay drawer, unchanged from the behavior the user
+   verified on the phone. */
+body[data-device="mobile"] .sidebar {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: var(--sidebar-w);
+  transform: translateX(-100%);
+  transition: transform .2s ease;
+  box-shadow: var(--shadow-pop);
+}
+body[data-device="mobile"] .sidebar.open { transform: translateX(0); }
+
+/* ---------------- buttons ---------------- */
+.btn {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 9px 16px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  font-family: inherit; font-size: 13.5px; font-weight: 600;
+  cursor: pointer;
+  background: var(--brand);
+  color: #fff;
+  transition: background .15s ease, box-shadow .15s ease, transform .05s ease;
+}
+.btn:hover { background: var(--brand-ink); }
+.btn:active { transform: translateY(1px); }
+.btn:disabled { opacity: .55; cursor: not-allowed; }
+.btn.secondary { background: var(--surface); color: var(--ink); border-color: var(--line); }
+.btn.secondary:hover { background: var(--surface-2); }
+.btn.danger { background: var(--danger); }
+.btn.danger:hover { background: #a93226; }
+.btn.ghost { background: transparent; color: var(--brand-ink); }
+.btn.ghost:hover { background: var(--brand-soft); }
+.btn.small { padding: 6px 11px; font-size: 12.5px; }
+.btn.block { width: 100%; justify-content: center; }
+
+.icon-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 36px; height: 36px; flex: none;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+.icon-btn:hover { background: var(--surface-2); color: var(--ink); }
+
+/* ---------------- cards ---------------- */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 18px;
+  margin-bottom: 16px;
+}
+.card-header {
+  display: flex; align-items: center; gap: 10px;
+  margin-bottom: 14px;
+}
+.card-title { font-size: 15.5px; font-weight: 650; }
+.card-sub { font-size: 12.5px; color: var(--ink-faint); }
+.card-header .spacer { flex: 1; }
+
+.grid { display: grid; gap: 16px; }
+.grid.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.grid.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+/* ---------------- chips + badges ---------------- */
+.chip {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11.5px; font-weight: 600; line-height: 1.6;
+  background: var(--surface-2);
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+.chip.ok    { background: var(--ok-soft);     color: var(--ok); }
+.chip.danger{ background: var(--danger-soft); color: var(--danger); }
+.chip.warn  { background: var(--warn-soft);   color: var(--warn); }
+.chip.info  { background: var(--info-soft);   color: var(--info); }
+.chip.brand { background: var(--brand-soft);  color: var(--brand-ink); }
+
+/* Deterministic hues for enum "badge" displayFormat values. */
+.chip.h0 { background: #e7f4ee; color: #0a5c3c; }
+.chip.h1 { background: #e8effd; color: #1d4fd8; }
+.chip.h2 { background: #fdf6e7; color: #92610f; }
+.chip.h3 { background: #f3e8fd; color: #6b3fa8; }
+.chip.h4 { background: #e0f2f7; color: #0b6485; }
+.chip.h5 { background: #fdeef2; color: #a8295a; }
+
+/* ---------------- key/value facts ---------------- */
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.fact { background: var(--surface-2); border-radius: var(--radius-sm); padding: 10px 12px; }
+.fact .k { font-size: 11px; font-weight: 700; letter-spacing: .06em;
+  text-transform: uppercase; color: var(--ink-faint); }
+.fact .v { font-size: 14px; font-weight: 600; margin-top: 2px;
+  word-break: break-word; }
+
+/* ---------------- tables ---------------- */
+.table-wrap { overflow-x: auto; border: 1px solid var(--line);
+  border-radius: var(--radius); background: var(--surface); }
+table.table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.table th {
+  text-align: left; font-size: 11.5px; font-weight: 700;
+  letter-spacing: .05em; text-transform: uppercase;
+  color: var(--ink-faint);
+  background: var(--surface-2);
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+.table td { padding: 9px 12px; border-bottom: 1px solid var(--line);
+  vertical-align: middle; }
+.table tbody tr:last-child td { border-bottom: 0; }
+.table tbody tr:hover { background: #fafcfb; }
+.table td.num, .table th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.table .cell-dim { color: var(--ink-faint); }
+.table .cell-mono { font-family: var(--mono); font-size: 12.5px; }
+
+.pager { display: flex; align-items: center; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+.pager .info { color: var(--ink-soft); font-size: 13px; flex: 1; }
+
+/* ---------------- forms (used by later phases + demos) ---------------- */
+.field { margin-bottom: 14px; }
+.label { display: block; font-size: 12.5px; font-weight: 650;
+  color: var(--ink-soft); margin-bottom: 5px; }
+.label .req { color: var(--danger); }
+.input, .select, .textarea {
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font-family: inherit; font-size: 13.5px;
+}
+.input:focus, .select:focus, .textarea:focus {
+  outline: none; border-color: var(--brand);
+  box-shadow: 0 0 0 3px rgba(14, 122, 79, .15);
+}
+.input[readonly] { background: var(--surface-2); color: var(--ink-soft); }
+.textarea { min-height: 84px; resize: vertical; }
+.help-text { font-size: 12px; color: var(--ink-faint); margin-top: 4px; }
+.error-text { font-size: 12px; color: var(--danger); margin-top: 4px; font-weight: 600; }
+.field.invalid .input, .field.invalid .select, .field.invalid .textarea {
+  border-color: var(--danger);
+}
+
+/* ---------------- toasts ---------------- */
+.toast-stack {
+  position: fixed;
+  right: 16px; bottom: 16px;
+  z-index: 90;
+  display: flex; flex-direction: column; gap: 8px;
+  max-width: min(360px, calc(100vw - 32px));
+}
+.toast {
+  display: flex; align-items: flex-start; gap: 10px;
+  background: var(--ink);
+  color: #fff;
+  border-radius: var(--radius-sm);
+  padding: 11px 14px;
+  box-shadow: var(--shadow-pop);
+  font-size: 13.5px;
+  cursor: pointer;
+  animation: toast-in .18s ease-out;
+}
+.toast svg { flex: none; margin-top: 1px; }
+.toast.success svg { color: #4ade80; }
+.toast.error   svg { color: #f87171; }
+.toast.info    svg { color: #93b4fd; }
+.toast .toast-msg { flex: 1; word-break: break-word; }
+.toast.leaving { animation: toast-out .16s ease-in forwards; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(8px); } }
+@keyframes toast-out { to { opacity: 0; transform: translateY(6px); } }
+
+/* ---------------- modal ---------------- */
+.modal-backdrop {
+  position: fixed; inset: 0; z-index: 80;
+  background: rgba(16, 36, 27, .45);
+  display: flex; align-items: center; justify-content: center;
+  padding: 20px;
+  animation: toast-in .15s ease-out;
+}
+.modal {
+  width: 100%; max-width: 440px;
+  background: var(--surface);
+  border-radius: 14px;
+  box-shadow: var(--shadow-pop);
+  overflow: hidden;
+}
+.modal-header { padding: 16px 18px 0; display: flex; align-items: center; gap: 10px; }
+.modal-title { font-size: 15.5px; font-weight: 700; flex: 1; }
+.modal-body { padding: 12px 18px 4px; color: var(--ink-soft); font-size: 13.5px; }
+.modal-body .modal-note { margin-top: 8px; font-size: 12.5px; color: var(--ink-faint); }
+.modal-footer {
+  padding: 14px 18px 16px;
+  display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap;
+}
+.modal-icon { width: 34px; height: 34px; border-radius: 10px; flex: none;
+  display: flex; align-items: center; justify-content: center; }
+.modal-icon.danger { background: var(--danger-soft); color: var(--danger); }
+.modal-icon.info { background: var(--info-soft); color: var(--info); }
+
+/* ---------------- states ---------------- */
+.spinner {
+  width: 26px; height: 26px;
+  margin: 0 auto;
+  border-radius: 50%;
+  border: 3px solid var(--line);
+  border-top-color: var(--brand);
+  animation: spin .8s linear infinite;
+}
+.spinner.inline { display: inline-block; margin: 0; width: 18px; height: 18px; border-width: 2px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.loading-block { text-align: center; padding: 40px 0; color: var(--ink-soft); }
+.loading-block .spinner { margin-bottom: 12px; }
+
+.empty-state { text-align: center; padding: 36px 16px; color: var(--ink-soft); }
+.empty-state svg { color: var(--ink-faint); margin-bottom: 10px; }
+.empty-state .es-title { font-weight: 650; color: var(--ink); margin-bottom: 3px; }
+.empty-state .es-sub { font-size: 13px; max-width: 460px; margin: 0 auto; }
+
+.error-card { border-left: 4px solid var(--danger); }
+.error-card .error-title { color: var(--danger); font-weight: 700; margin-bottom: 4px; }
+.error-card .error-code { font-family: var(--mono); font-size: 12px; color: var(--ink-faint); }
+
+.banner {
+  display: flex; gap: 10px; align-items: flex-start;
+  background: var(--info-soft); color: #274b9f;
+  border: 1px solid #d4e0fa;
+  border-radius: var(--radius-sm);
+  padding: 10px 14px; font-size: 13px;
+  margin-bottom: 16px;
+}
+.banner svg { flex: none; margin-top: 1px; }
+.banner.warn { background: var(--warn-soft); color: #8a5a10; border-color: #f0dfb6; }
+
+/* ---------------- diagnostics ---------------- */
+.check-row {
+  display: flex; align-items: flex-start; gap: 12px;
+  padding: 10px 0; border-bottom: 1px solid var(--line);
+}
+.check-row:last-child { border-bottom: 0; }
+.check-row .check-main { flex: 1; min-width: 0; }
+.check-row .check-label { font-weight: 600; font-size: 13.5px; }
+.check-row .check-detail { font-size: 12.5px; color: var(--ink-soft);
+  margin-top: 2px; word-break: break-word; }
+.check-row .check-side { flex: none; display: flex; align-items: center; gap: 8px; }
+.check-row.pending .check-detail { color: var(--ink-faint); }
+
+.demo-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.demo-row .demo-result { font-size: 13px; color: var(--ink-soft); }
+
+/* ---------------- Phase 5: forms, managers, reports ----------------
+   Additive components for the Sheet Manager, Data Manager, Settings
+   and Trash viewer. Purely additive — every Phase 4 rule above
+   (device sidebar, decision #47 identity rules) is untouched. */
+
+/* Wider modals for configuration forms; scrollable body so the
+   ten-point column form fits phones without page-level scrolling. */
+.modal.modal-wide { max-width: 680px; }
+.modal.modal-wide .modal-body { max-height: min(64vh, 560px); overflow-y: auto; }
+
+/* Two-column form grid: collapses to one column on narrow screens. */
+.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; }
+.form-grid .field { min-width: 0; }
+.form-grid .span-2 { grid-column: 1 / -1; }
+@media (max-width: 560px) { .form-grid { grid-template-columns: 1fr; } }
+
+/* Inline checkbox rows (required / unique / visibleInTable...). */
+.checkbox-row { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; min-height: 22px; }
+.checkbox-row input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--brand); flex: none; }
+.checkbox-row label { font-size: 13px; color: var(--ink-soft); cursor: pointer; user-select: none; }
+.checkbox-row .help-inline { font-size: 12px; color: var(--ink-faint); margin-left: 2px; }
+
+/* Identity-method reveal blocks. */
+.reveal-block { border-left: 3px solid var(--brand-soft); padding: 2px 0 2px 12px; margin-bottom: 14px; }
+.reveal-block .reveal-title { font-size: 11.5px; font-weight: 700; letter-spacing: .05em;
+  text-transform: uppercase; color: var(--ink-faint); margin-bottom: 8px; }
+
+/* Toolbar rows above manager tables. */
+.toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+.toolbar .spacer { flex: 1; }
+.search-box { position: relative; min-width: 180px; flex: 1; max-width: 340px; }
+.search-box .input { padding-left: 32px; }
+.search-box svg { position: absolute; left: 10px; top: 50%; transform: translateY(-50%);
+  color: var(--ink-faint); pointer-events: none; }
+
+/* Sortable column headers (Data Manager). */
+.th-sort { display: inline-flex; align-items: center; gap: 4px; cursor: pointer;
+  background: none; border: 0; padding: 0; font: inherit; color: inherit;
+  letter-spacing: inherit; text-transform: inherit; white-space: nowrap; }
+.th-sort:hover { color: var(--ink-soft); }
+.th-sort .arrow { font-size: 10px; line-height: 1; }
+.th-sort .arrow.off { color: var(--ink-faint); opacity: .5; }
+
+/* Row action buttons inside table cells. */
+.row-actions { display: flex; gap: 6px; justify-content: flex-end; }
+
+/* Migration impact report (preview panel inside the migrate modal). */
+.impact { border: 1px solid var(--line); border-radius: var(--radius-sm);
+  background: var(--surface-2); padding: 14px; margin-top: 6px; }
+.impact-list { margin: 0; padding: 0; list-style: none; }
+.impact-list li { padding: 3px 0 3px 18px; position: relative; font-size: 13px;
+  color: var(--ink-soft); word-break: break-word; }
+.impact-list li::before { content: '→'; position: absolute; left: 0; color: var(--brand); }
+.impact-warnings { margin: 10px 0 0; padding: 0; list-style: none; }
+.impact-warnings li { padding: 3px 0 3px 20px; position: relative; font-size: 12.5px;
+  color: var(--warn); word-break: break-word; }
+.impact-warnings li::before { content: '!'; position: absolute; left: 4px; font-weight: 800; }
+.stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; margin-top: 10px; }
+.stat { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-sm);
+  padding: 10px 12px; text-align: center; }
+.stat .stat-num { font-size: 20px; font-weight: 750; font-variant-numeric: tabular-nums; }
+.stat .stat-num.zero { color: var(--ink-faint); }
+.stat .stat-num.bad { color: var(--danger); }
+.stat .stat-k { font-size: 10.5px; font-weight: 700; letter-spacing: .06em;
+  text-transform: uppercase; color: var(--ink-faint); margin-top: 2px; }
+
+/* Schema overview in the Sheet Manager (per-table column sheets). */
+.cols-table td { font-size: 13px; }
+.cols-table .col-key { font-family: var(--mono); font-size: 12px; color: var(--ink-soft); }
+.anchor-facts { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* History list (schema history + rollback). */
+.history-row { display: flex; align-items: center; gap: 10px; padding: 8px 0;
+  border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.history-row:last-child { border-bottom: 0; }
+.history-row .h-what { font-size: 13px; font-weight: 600; }
+.history-row .h-when { font-size: 12px; color: var(--ink-faint); font-family: var(--mono); }
+.history-row .spacer { flex: 1; }
+
+/* Trash viewer rows. */
+.trash-item { font-size: 12.5px; color: var(--ink-soft); word-break: break-word; }
+.trash-item .t-pair { font-family: var(--mono); font-size: 11.5px; }
+
+/* Settings facts already reuse .facts; email chips: */
+.email-chip { font-family: var(--mono); font-size: 12px; }
+
+/* ---------------- Phase 6: dashboard metric tiles ----------------
+   Purely additive — every Phase 4/5 rule above is untouched. The
+   tiles repeat in one auto-fitting row that collapses to a grid on
+   narrow windows; hero tiles carry the brand tint, negative money
+   values turn the danger red. */
+.metric-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+}
+.metric {
+  background: var(--surface-2);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  min-width: 0;
+}
+.metric .metric-num {
+  font-size: 19px; font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  word-break: break-word;
+}
+.metric .metric-k {
+  font-size: 10.5px; font-weight: 700;
+  letter-spacing: .06em; text-transform: uppercase;
+  color: var(--ink-faint); margin-top: 3px;
+}
+.metric.hero { background: var(--brand-soft); }
+.metric.hero .metric-num { color: var(--brand-ink); }
+.metric.ok .metric-num { color: var(--ok); }
+.metric.neg .metric-num { color: var(--danger); }
+.status-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+/* ---------------- Phase 7 r1: card identity truncation ------------
+   Card headers (logo + name + key) never wrap onto a second line:
+   the name and the mono key shrink with an ellipsis "dot trail" so a
+   long worksheet name (Financial Summary) can no longer stretch its
+   card taller than its neighbours and break the grid rhythm. */
+.card-id { flex: 1; min-width: 0; }
+.card-id .card-title,
+.card-id .card-sub {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Schema history rows: the summary line naming WHAT changed. */
+.history-row { align-items: flex-start; }
+.history-row .h-detail {
+  flex-basis: 100%;
+  font-size: 12.5px;
+  color: var(--ink-soft);
+  padding: 2px 10px 0 0;
+  overflow-wrap: anywhere;
+}
+
+/* ---------------- Phase 7: dashboard card management ---------------
+   The gear icon: small, borderless, TIGHT against the card's top-right
+   corner (r2: "a little bit more concentrated" — smaller hit area,
+   closer to the edges). .card-header-row carries the recent-feed
+   counter + link. */
+.dash-welcome { position: relative; }
+.dash-gear {
+  position: absolute; top: 6px; right: 6px;
+  width: 28px; height: 28px;
+  border: 0; background: none; opacity: .45;
+}
+.dash-gear:hover { background: var(--surface-2); opacity: 1; }
+.card-header-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.card-header-row .spacer { flex: 1; }
+/* r2: no green accents in the card manager — the cards read as
+   neutral forms; the type chip and border are plain. */
+.dash-card-edit { border-left: 3px solid var(--line); }
+
+/* ---------------- Phase 7 r2: tiles + history pager + trash ---- */
+.tile-grid {
+  display: grid; gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+}
+.tile {
+  background: var(--surface-2);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  min-width: 0;
+}
+.tile.brand { background: var(--brand-soft); }
+.tile-title {
+  font-size: 11px; font-weight: 700; letter-spacing: .06em;
+  text-transform: uppercase; color: var(--ink-faint);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.tile-brand .tile-title { color: var(--brand-ink); }
+.tile-body {
+  font-size: 20px; font-weight: 750; color: var(--ink);
+  margin-top: 4px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.tile.brand .tile-body { color: var(--brand-ink); }
+.history-pager {
+  display: flex; align-items: center; gap: 10px;
+  margin-top: 10px; padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.img-thumb {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 44px; height: 44px; flex: none;
+  border-radius: 8px; overflow: hidden;
+  background: var(--surface-2);
+  cursor: zoom-in;
+}
+.img-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* ---------------- v0.8.0: alerts (classes were used but never defined) ---- */
+.alert, .notice {
+  border: 1px solid var(--line); border-radius: var(--radius-sm);
+  background: var(--surface-2); color: var(--ink);
+  padding: 10px 12px; font-size: 13px; line-height: 1.45;
+}
+.alert.error, .alert-error { background: var(--danger-soft); border-color: #f3c6c1; color: #7d241b; }
+.notice.warn, .alert.warn { background: var(--warn-soft); border-color: #f1dfb7; color: #6f4a0f; }
+.alert ul, .notice ul { margin: 6px 0 0 18px; padding: 0; }
+.notice .btn, .alert .btn { margin-left: 6px; }
+.sr-only {
+  position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+.btn.danger-outline { background: var(--surface); color: var(--danger); border-color: #f0b9b2; }
+.btn.danger-outline:hover { background: var(--danger-soft); }
+.btn[disabled], .btn[aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
+
+/* ---------------- v0.8.0: selection mode (Trash, Schema History) ---- */
+.table-header { flex-wrap: wrap; row-gap: 8px; }
+.sel-bar {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.sel-hint { font-size: 12.5px; color: var(--ink-soft); }
+.sel-count { color: var(--danger); font-variant-numeric: tabular-nums; }
+.sel-instructions {
+  margin: 0 0 10px; padding: 8px 12px; border-radius: var(--radius-sm);
+  background: var(--danger-soft); color: #7d241b; font-size: 13px;
+}
+.sel-cell { width: 44px; text-align: center; }
+.sel-box { width: 20px; height: 20px; accent-color: var(--danger); cursor: pointer; }
+.selecting [data-sel-row] { cursor: pointer; }
+[data-sel-row].is-selected, [data-sel-row].is-selected:hover { background: var(--danger-soft); }
+[data-sel-row] { -webkit-tap-highlight-color: transparent; }
+
+/* ---------------- v0.8.0: Trash table (BUG B) ----
+   Auto layout with explicit column intent: narrow identity/actions,
+   time column never wraps mid-stamp, record column takes the rest and
+   wraps. Field lists move into a disclosure instead of a nowrap strip. */
+.trash-table { width: 100%; table-layout: auto; }
+.trash-table td, .trash-table th { vertical-align: top; }
+.trash-table .col-entry { width: 1%; white-space: nowrap; }
+.trash-table .col-when { width: 1%; white-space: nowrap; }
+.trash-table .col-record { min-width: 220px; }
+.trash-table .col-actions { width: 1%; white-space: nowrap; text-align: right; }
+.trash-table .chip { margin-left: 4px; }
+.tr-actor { font-size: 12px; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+.tr-record { font-size: 13px; color: var(--ink-soft); overflow-wrap: anywhere; }
+.tr-source b { color: var(--ink); font-weight: 650; }
+.tr-sep { margin: 0 6px; color: var(--ink-faint); }
+.tr-facts { margin-top: 2px; font-size: 12px; color: var(--ink-faint); }
+.tr-fields { margin-top: 4px; }
+.tr-fields summary { cursor: pointer; font-size: 12px; color: var(--brand-ink); width: max-content; }
+.tr-field-list { margin-top: 4px; display: flex; flex-wrap: wrap; gap: 4px; }
+.tr-field-list code {
+  font-family: var(--mono); font-size: 11.5px; background: var(--surface-2);
+  border-radius: 6px; padding: 1px 6px;
+}
+
+/* ---------------- v0.8.0: Schema History table ---- */
+.history-table { width: 100%; }
+.history-table td, .history-table th { vertical-align: top; }
+.history-table .col-op, .history-table .col-when { width: 1%; white-space: nowrap; }
+.history-table .col-actions { width: 1%; white-space: nowrap; text-align: right; }
+.history-table .h-detail { font-size: 12.5px; color: var(--ink-soft); overflow-wrap: anywhere; }
+
+/* Phones: tables become stacked cards; nothing important is hidden. */
+@media (max-width: 720px) {
+  .stack-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .stack-table, .stack-table tbody, .stack-table tr, .stack-table td { display: block; width: auto; }
+  .stack-table-wrap { overflow-x: visible; border: 0; }
+  .stack-table tr {
+    position: relative; border: 1px solid var(--line); border-radius: var(--radius-sm);
+    padding: 10px 12px; margin-bottom: 10px; background: var(--surface);
+  }
+  .stack-table tbody tr:last-child td, .stack-table td { border: 0; padding: 3px 0; white-space: normal; }
+  .stack-table td[data-label]::before {
+    content: attr(data-label); display: block;
+    font-size: 10.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--ink-faint);
+  }
+  .stack-table .sel-cell { position: absolute; top: 8px; right: 8px; width: auto; padding: 0; }
+  .stack-table .col-actions { text-align: left; padding-top: 8px; }
+  .stack-table .col-actions .btn { min-height: 40px; }
+  .stack-table .col-actions:empty { display: none; }
+  .stack-table .tr-actor { max-width: none; }
+  .stack-table.trash-table td, .stack-table.history-table td { width: auto; min-width: 0; }
+  .stack-table .tr-actor { overflow-wrap: anywhere; white-space: normal; }
+  .selecting .stack-table tr { padding-right: 44px; }
+  .sel-bar { justify-content: flex-start; width: 100%; }
+  .sel-bar .btn { min-height: 40px; }
+  .sel-box { width: 24px; height: 24px; }
+}
+
+/* ---------------- utilities ---------------- */
+.row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.row .spacer { flex: 1; }
+.muted { color: var(--ink-faint); }
+.mono { font-family: var(--mono); font-size: 12.5px; }
+.mt-0 { margin-top: 0; } .mt-8 { margin-top: 8px; } .mt-16 { margin-top: 16px; }
+.mb-0 { margin-bottom: 0; } .mb-8 { margin-bottom: 8px; } .mb-16 { margin-bottom: 16px; }
+.avatar {
+  width: 30px; height: 30px; border-radius: 50%;
+  background: var(--brand-soft); color: var(--brand-ink);
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 700;
+}
+
+/* ---------------- viewport DENSITY (not behavior) ----------------
+   Width is appropriate here: these rules decide how densely wide or
+   narrow windows lay out content, never how the sidebar behaves
+   (that is decided by body[data-device], decisions #42/#43).
+   Identity is NOT density either: the admin name stays visible at
+   every width and truncates with an ellipsis (decision #47) — the
+   r1 rule that hid it under 1024px is gone. */
+@media (max-width: 700px) {
+  .content { padding: 14px; }
+  .grid.cols-2, .grid.cols-3 { grid-template-columns: 1fr; }
+  .toast-stack { left: 16px; right: 16px; max-width: none; }
+}
+
+/* ---------------- reduced motion ---------------- */
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+}
+
+/* PWA shell additions (appended to app.css by scripts/build-pwa.ts). */
+.pwa-signin { display: flex; justify-content: center; min-height: 44px; }
+.pwa-bar {
+  position: fixed; left: 50%; transform: translateX(-50%);
+  z-index: 1000; display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  max-width: calc(100vw - 24px); padding: 10px 14px; border-radius: 12px;
+  font-size: 13.5px; box-shadow: 0 8px 24px rgba(16, 36, 27, .18);
+}
+.pwa-bar[hidden] { display: none; }
+.pwa-bar-offline { top: 12px; background: #10241b; color: #fff; }
+.pwa-bar-update  { bottom: 16px; background: #fff; color: #16232f; border: 1px solid #d7e3dc; }
+.pwa-bar-warn    { top: 12px; background: #fff7e6; color: #6b4a07; border: 1px solid #f0d9a8; }
+@media (display-mode: standalone) {
+  body { padding-top: env(safe-area-inset-top); }
+}
